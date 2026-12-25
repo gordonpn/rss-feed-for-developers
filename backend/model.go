@@ -1,9 +1,11 @@
 package main
 
 import (
+	"html"
+	"time"
+
 	types "github.com/gordonpn/rss-feed-for-developers/fetcher/pkg"
 	. "github.com/gorilla/feeds" //nolint:golint
-	"time"
 )
 
 func (a *App) getFeed() (string, error) {
@@ -37,18 +39,22 @@ func (a *App) getFeed() (string, error) {
 		); err != nil {
 			return "", err
 		}
-		thisItem := &Item{
-			Title:       thisPost.Title,
-			Link:        &Link{Href: thisPost.Link},
-			Author:      &Author{Name: thisPost.Author},
-			Description: thisPost.Description,
-			Id:          thisPost.Link,
-			Created:     thisPost.Published,
-		}
-		feed.Items = append(feed.Items, thisItem)
+		feed.Items = append(feed.Items, newFeedItem(thisPost))
 	}
 	rssFeed := (&Rss{Feed: feed}).RssFeed()
 	rssFeed.Ttl = 720
 	rss, err := ToXML(rssFeed)
 	return rss, err
+}
+
+func newFeedItem(post types.Post) *Item {
+	return &Item{
+		Title:  post.Title,
+		Link:   &Link{Href: post.Link},
+		Author: &Author{Name: post.Author},
+		// RSS readers can render descriptions as HTML. The serializer handles XML escaping.
+		Description: html.EscapeString(post.Description),
+		Id:          post.Link,
+		Created:     post.Published,
+	}
 }
