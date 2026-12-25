@@ -14,6 +14,11 @@ func TestCleanString(t *testing.T) {
 			want:  "Jürgen: What's New in Go 1.24? 東京",
 		},
 		{
+			name:  "description with punctuation and Unicode",
+			input: "  Café 東京: learn <T> & Rust.\nWhat’s next?  ",
+			want:  "Café 東京: learn <T> & Rust. What’s next?",
+		},
+		{
 			name:  "combining accents, emoji and XML punctuation",
 			input: "Cafe\u0301 — 👩‍💻 <Go> & Rust!",
 			want:  "Cafe\u0301 — 👩‍💻 <Go> & Rust!",
