@@ -2,11 +2,8 @@ package main
 
 import (
 	"encoding/json"
-	"golang.org/x/text/runes"
-	"golang.org/x/text/transform"
-	"golang.org/x/text/unicode/norm"
 	"net/http"
-	"regexp"
+	"strings"
 	"time"
 	"unicode"
 
@@ -36,9 +33,16 @@ func getJSON(url string, target interface{}, headers map[string]string) error {
 }
 
 func cleanString(unclean string) string {
-	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-	result, _, _ := transform.String(t, unclean)
-	re := regexp.MustCompile("[^a-zA-Z0-9 ]+")
-	clean := re.ReplaceAllLiteralString(result, "")
-	return clean
+	clean := strings.Map(func(r rune) rune {
+		// Preserve whitespace boundaries, even for vertical tabs and form feeds.
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		// Drop only the remaining characters forbidden by XML 1.0.
+		if r < 0x20 || r == '\ufffe' || r == '\uffff' {
+			return -1
+		}
+		return r
+	}, unclean)
+	return strings.Join(strings.Fields(clean), " ")
 }
