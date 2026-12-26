@@ -7,3 +7,5 @@ CREATE TABLE posts (
   author TEXT,
   id TEXT NOT NULL UNIQUE
 );
+
+CREATE INDEX posts_published_idx ON posts (published);
