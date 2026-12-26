@@ -18,7 +18,10 @@ func (a *App) getFeed() (string, error) {
 
 	feed.Items = []*Item{}
 
-	query := `SELECT * FROM posts WHERE published > CURRENT_TIMESTAMP - INTERVAL '91 day'`
+	query := `SELECT title, link, summary, published, author, id
+		FROM posts
+		WHERE published > CURRENT_TIMESTAMP - INTERVAL '91 day'
+		ORDER BY published DESC`
 	rows, err := a.DB.Query(query)
 	if err != nil {
 		return "", err
@@ -46,6 +49,9 @@ func (a *App) getFeed() (string, error) {
 			Created:     thisPost.Published,
 		}
 		feed.Items = append(feed.Items, thisItem)
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
 	}
 	rssFeed := (&Rss{Feed: feed}).RssFeed()
 	rssFeed.Ttl = 720

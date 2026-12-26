@@ -57,15 +57,27 @@ func (database *Database) connect() error {
 }
 
 func (database *Database) insert(items []types.Post) error {
+	if len(items) == 0 {
+		return nil
+	}
 	log.Info("Inserting posts into database")
+	tx, err := database.connection.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
 	for _, item := range items {
 		query := `INSERT INTO posts (title, link, summary, published, author, id)
 			VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT (id) DO NOTHING`
-		_, err := database.connection.Exec(query, item.Title, item.Link, item.Description, item.Published, item.Author, item.ID)
+		_, err := tx.Exec(query, item.Title, item.Link, item.Description, item.Published, item.Author, item.ID)
 		if err != nil {
 			return err
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	log.Info("Inserting posts into database: done")
 	return nil
