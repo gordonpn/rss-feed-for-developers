@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -9,26 +10,38 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func connectDB(a *App, pgURI string) {
-	var err error
+func connectDB(a *App, pgURI string) error {
 	log.Info("Attempting to connect to database")
-	for i := 1; i < 6; i++ {
-		a.DB, err = sql.Open("postgres", pgURI)
-		if err != nil {
-			log.Error("Error with opening connection with database")
-			panic(err)
-		}
-
-		err = a.DB.Ping()
-		if err == nil {
-			break
-		}
-		retryWait := i * i
-		log.Info(fmt.Sprintf("Connection attempt %d unsuccessful, retrying in %d seconds...", i, retryWait))
-		time.Sleep(time.Duration(retryWait) * time.Second)
+	db, err := sql.Open("postgres", pgURI)
+	if err != nil {
+		return err
 	}
-	if a.DB == nil {
-		log.Fatal("Could not connect to database")
+	if err := pingDatabase(db, time.Second); err != nil {
+		return err
 	}
+	a.DB = db
 	log.Info("Successfully connected to database")
+	return nil
+}
+
+// pingDatabase keeps one connection pool across retries. The caller owns it
+// on success; on failure there is no usable pool to keep.
+func pingDatabase(db *sql.DB, backoff time.Duration) error {
+	const attempts = 5
+	var err error
+	for i := 1; i <= attempts; i++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err = db.PingContext(ctx)
+		cancel()
+		if err == nil {
+			return nil
+		}
+		if i < attempts {
+			delay := time.Duration(i*i) * backoff
+			log.Infof("Database connection attempt %d failed, retrying in %s", i, delay)
+			time.Sleep(delay)
+		}
+	}
+	db.Close()
+	return fmt.Errorf("could not connect to database after %d attempts: %w", attempts, err)
 }

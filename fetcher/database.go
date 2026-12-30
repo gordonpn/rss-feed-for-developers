@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -32,28 +33,44 @@ func (database *Database) connect() error {
 	password := os.Getenv("POSTGRES_NONROOT_PASSWORD")
 	dbname := "app_database"
 	port := 5432
-	pgURI := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", host, port, user, password, dbname)
+	pgURI := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable connect_timeout=5", host, port, user, password, dbname)
 	log.Info("Connecting to database...")
-	var err error
-	for i := 1; i < 6; i++ {
-		if database.connection, err = sql.Open("postgres", pgURI); err != nil {
-			log.Error("Error with opening connection with database")
-			return err
-		}
-
-		if err = database.connection.Ping(); err == nil {
-			break
-		}
-		retryWait := i * i
-		message := fmt.Sprintf("Connection attempt %d unsuccessful, retrying in %d seconds...", i, retryWait)
-		log.Infof(message)
-		time.Sleep(time.Duration(retryWait) * time.Second)
+	db, err := sql.Open("postgres", pgURI)
+	if err != nil {
+		return err
 	}
-	if database.connection == nil {
-		log.Fatal("Could not connect to database")
+	if err := pingDatabase(db, time.Second); err != nil {
+		return err
 	}
+	database.connection = db
 	log.Info("Successfully connected to database")
 	return nil
+}
+
+func (database *Database) Close() error {
+	return database.connection.Close()
+}
+
+// pingDatabase keeps one connection pool across retries. The caller owns it
+// on success; on failure there is no usable pool to keep.
+func pingDatabase(db *sql.DB, backoff time.Duration) error {
+	const attempts = 5
+	var err error
+	for i := 1; i <= attempts; i++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err = db.PingContext(ctx)
+		cancel()
+		if err == nil {
+			return nil
+		}
+		if i < attempts {
+			delay := time.Duration(i*i) * backoff
+			log.Infof("Database connection attempt %d failed, retrying in %s", i, delay)
+			time.Sleep(delay)
+		}
+	}
+	db.Close()
+	return fmt.Errorf("could not connect to database after %d attempts: %w", attempts, err)
 }
 
 func (database *Database) insert(items []types.Post) error {

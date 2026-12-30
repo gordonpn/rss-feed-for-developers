@@ -39,6 +39,7 @@ func job() {
 	fetchedRedditPosts := fetchRedditListings(subs)
 	err := db.connect()
 	checkAndPanic("Error with connecting to database", err)
+	defer db.Close()
 	err = db.insert(fetchedDevToPosts)
 	checkAndPanic("Error with inserted Dev.to posts", err)
 	err = db.insert(fetchedRedditPosts)

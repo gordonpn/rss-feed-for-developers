@@ -16,16 +16,19 @@ type App struct {
 	DB     *sql.DB
 }
 
-func (a *App) Initialize(user, password, dbname string) {
+func (a *App) Initialize(user, password, dbname string) error {
 	host, exists := os.LookupEnv("POSTGRES_HOST")
 	if !exists {
 		host = "postgres"
 	}
 	port := 5432
-	pgURI := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", host, port, user, password, dbname)
-	connectDB(a, pgURI)
+	pgURI := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable connect_timeout=5", host, port, user, password, dbname)
+	if err := connectDB(a, pgURI); err != nil {
+		return err
+	}
 	a.Router = mux.NewRouter()
 	a.initializeRoutes()
+	return nil
 }
 
 func (a *App) Run(addr string) {

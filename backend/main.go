@@ -19,10 +19,12 @@ func init() {
 
 func main() {
 	a := App{}
-	a.Initialize(
+	if err := a.Initialize(
 		os.Getenv("POSTGRES_NONROOT_USER"),
 		os.Getenv("POSTGRES_NONROOT_PASSWORD"),
-		"app_database")
+		"app_database"); err != nil {
+		log.Fatal(err)
+	}
 
 	a.Run(":8080")
 }
